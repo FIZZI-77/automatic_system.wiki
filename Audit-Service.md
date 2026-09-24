@@ -48,11 +48,19 @@ func (s *AuditServiceStruct) Consume(c context.Context, e models.Event) error
 
 ### `Get`
 
+```go
+func (s *AuditServiceStruct) Get(c context.Context, id uuid.UUID) (*models.Entry, error)
+```
+
 Принимает идентификатор `uuid.UUID`, вызывает `EntryReaderRepository.Get` и
 возвращает найденную `Entry`. Отсутствующая запись представляется ошибкой
 репозитория.
 
 ### `List`
+
+```go
+func (s *AuditServiceStruct) List(c context.Context, f models.Filter) ([]*models.Entry, int64, error)
+```
 
 Принимает `models.Filter`, передает его репозиторию чтения и возвращает список
 указателей на записи, общее число подходящих строк и ошибку. `Limit` и
@@ -60,10 +68,18 @@ func (s *AuditServiceStruct) Consume(c context.Context, e models.Event) error
 
 ### `NewService`
 
+```go
+func NewService(repo *repository.Repository) *Service
+```
+
 Создает оболочку `Service` и встраивает в нее реализацию
 `AuditService`.
 
 ### `IsNotFound`
+
+```go
+func IsNotFound(err error) bool
+```
 
 Передает ошибку в `repository.IsNotFound`. Нужна вызывающему коду, чтобы
 распознать отсутствие записи, не связываясь с внутренним типом ошибки

@@ -50,24 +50,44 @@ func (s *AssetServiceStruct) Create(c context.Context, v models.CreateInput, p b
 
 ### `Get`
 
+```go
+func (s *AssetServiceStruct) Get(c context.Context, id uuid.UUID) (*models.Asset, error)
+```
+
 Возвращает объект по UUID напрямую из репозитория.
 
 ### `Update`
+
+```go
+func (s *AssetServiceStruct) Update(c context.Context, v models.UpdateInput, p bool) (*models.Asset, error)
+```
 
 Требует право изменения. Если критичность передана, проверяет диапазон 0–1,
 после чего выполняет частичное обновление и журналирует успех.
 
 ### `List`
 
+```go
+func (s *AssetServiceStruct) List(c context.Context, f models.Filter) ([]*models.Asset, int64, error)
+```
+
 Нормализует `Limit`: неположительное значение заменяет на 20, значение больше
 100 — на 100. Передает фильтр и смещение репозиторию.
 
 ### `ChangeStatus`
 
+```go
+func (s *AssetServiceStruct) ChangeStatus(c context.Context, id uuid.UUID, st models.Status, a uuid.UUID, reason string, p bool) (*models.Asset, error)
+```
+
 Требует право изменения и передает объект, новое состояние, автора и причину
 репозиторию. Репозиторий изменяет карточку и пишет историю состояния.
 
 ### `Nearby`
+
+```go
+func (s *AssetServiceStruct) Nearby(c context.Context, lat, lon, r float64, t *string, l int32) ([]*models.Asset, error)
+```
 
 Проверяет широту от -90 до 90, долготу от -180 до 180 и положительный радиус.
 Предел вне диапазона 1–100 заменяет на 20. Передает координаты, радиус,
@@ -75,26 +95,46 @@ func (s *AssetServiceStruct) Create(c context.Context, v models.CreateInput, p b
 
 ### `Incident`
 
+```go
+func (s *AssetServiceStruct) Incident(c context.Context, v models.Incident, p bool) (*models.Incident, *models.Prediction, error)
+```
+
 Требует право изменения, записывает аварию через `RecordIncident`, затем
 немедленно вызывает `calculate` для объекта. Возвращает и аварию, и новый
 прогноз; ошибка расчета возникает уже после успешной записи аварии.
 
 ### `Repair`
 
+```go
+func (s *AssetServiceStruct) Repair(c context.Context, v models.Repair, p bool) (*models.Repair, *models.Prediction, error)
+```
+
 Требует право, завершает ремонт и затем пересчитывает риск. Как и для аварии,
 ошибка расчета не отменяет уже сохраненный ремонт.
 
 ### `Inspection`
+
+```go
+func (s *AssetServiceStruct) Inspection(c context.Context, v models.Inspection, p bool) (*models.Inspection, *models.Prediction, error)
+```
 
 Требует право и оценку состояния от 0 до 1. Записывает осмотр и пересчитывает
 риск объекта.
 
 ### `CreatePlan`
 
+```go
+func (s *AssetServiceStruct) CreatePlan(c context.Context, v models.Plan, p bool) (*models.Plan, error)
+```
+
 Требует право и положительный `IntervalDays`, затем создает план через
 репозиторий.
 
 ### `Due`
+
+```go
+func (s *AssetServiceStruct) Due(c context.Context, d *uuid.UUID, t time.Time, l, o int32) ([]*models.Plan, int64, error)
+```
 
 Заменяет неположительный предел на 20. Возвращает планы, срок которых наступил
 к моменту `t`, с необязательным ограничением по подразделению и смещением.
@@ -102,17 +142,29 @@ func (s *AssetServiceStruct) Create(c context.Context, v models.CreateInput, p b
 
 ### `Prediction`
 
+```go
+func (s *AssetServiceStruct) Prediction(c context.Context, id uuid.UUID) (*models.Prediction, error)
+```
+
 Пытается прочитать последний прогноз. Только если репозиторий сообщает «не
 найдено», рассчитывает и сохраняет новый прогноз на текущее время UTC.
 Остальные ошибки возвращает без пересчета.
 
 ### `Recalculate`
 
+```go
+func (s *AssetServiceStruct) Recalculate(c context.Context, d *uuid.UUID, p bool) (int64, error)
+```
+
 Требует право, получает идентификаторы объектов выбранного подразделения или
 всех объектов и последовательно вызывает `calculate`. При первой ошибке
 останавливается и возвращает число уже пересчитанных объектов.
 
 ### `calculate`
+
+```go
+func (s *AssetServiceStruct) calculate(c context.Context, id uuid.UUID, now time.Time) (*models.Prediction, error)
+```
 
 1. Загружает факты риска на момент `now`.
 2. Начинает с `Criticality * 20`.
@@ -151,6 +203,10 @@ func (s *AssetServiceStruct) Create(c context.Context, v models.CreateInput, p b
 requester не заданы, worker не запускается.
 
 ### `logger`
+
+```go
+func (s *AssetServiceStruct) logger() *zap.Logger
+```
 
 Возвращает настроенный `zap.Logger`, а при его отсутствии — `zap.NewNop()`.
 

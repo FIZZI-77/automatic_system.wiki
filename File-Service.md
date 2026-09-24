@@ -55,6 +55,10 @@ func (s *Service) Create(ctx context.Context, in models.CreateInput) (*models.Pr
 
 ### `Confirm`
 
+```go
+func (s *Service) Confirm(ctx context.Context, id, actor uuid.UUID, privileged bool) (*models.File, error)
+```
+
 Загружает файл и разрешает действие владельцу либо привилегированному
 пользователю. Через `Stat` получает фактический размер и тип. При несовпадении
 пытается перевести запись в `QUARANTINED`, записывает возможную ошибку этой
@@ -62,6 +66,10 @@ func (s *Service) Create(ctx context.Context, in models.CreateInput) (*models.Pr
 `UPLOADED`.
 
 ### `Link`
+
+```go
+func (s *Service) Link(ctx context.Context, id, actor uuid.UUID, privileged bool, in models.LinkInput) (*models.File, error)
+```
 
 Проверяет вид и UUID ресурса и права на файл. Нормализует вид ресурса для имени
 каталога: оставляет латинские буквы, цифры, `-` и `_`, остальные символы
@@ -72,15 +80,27 @@ func (s *Service) Create(ctx context.Context, in models.CreateInput) (*models.Pr
 
 ### `Download`
 
+```go
+func (s *Service) Download(ctx context.Context, id, actor uuid.UUID, privileged bool) (*models.PresignedFile, error)
+```
+
 Проверяет существование файла и права владельца, получает подписанную ссылку
 скачивания и возвращает ее вместе с метаданными и сроком действия.
 
 ### `Delete`
 
+```go
+func (s *Service) Delete(ctx context.Context, id, actor uuid.UUID, privileged bool) error
+```
+
 Проверяет права, сначала удаляет объект из S3, затем переводит запись базы в
 состояние удаления через репозиторий. Ошибка хранилища останавливает операцию.
 
 ### `List`
+
+```go
+func (s *Service) List(ctx context.Context, typ string, id, actor uuid.UUID, privileged bool) ([]*models.File, error)
+```
 
 Читает файлы, связанные с видом `typ` и идентификатором `id`.
 Привилегированному пользователю возвращает список сразу. Для обычного
@@ -88,6 +108,10 @@ func (s *Service) Create(ctx context.Context, in models.CreateInput) (*models.Pr
 найден хотя бы один чужой файл.
 
 ### `IsNotFound`
+
+```go
+func IsNotFound(err error) bool
+```
 
 Возвращает результат `errors.Is(err, pgx.ErrNoRows)`, позволяя обработчику
 преобразовать отсутствие строки в транспортную ошибку «не найдено».

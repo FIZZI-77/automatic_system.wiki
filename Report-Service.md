@@ -49,6 +49,10 @@ func (s *ReportServiceStruct) Get(c context.Context, id, actor uuid.UUID, privil
 
 ### `List`
 
+```go
+func (s *ReportServiceStruct) List(c context.Context, actor uuid.UUID, privileged bool, status *models.Status, limit, offset int32) ([]*models.Report, int64, error)
+```
+
 Нормализует размер страницы: значение не больше нуля заменяет на 20, больше
 100 — на 100. Для непривилегированного пользователя добавляет ограничение по
 `RequestedBy`; привилегированный пользователь может видеть все задания.
@@ -56,11 +60,19 @@ func (s *ReportServiceStruct) Get(c context.Context, id, actor uuid.UUID, privil
 
 ### `Cancel`
 
+```go
+func (s *ReportServiceStruct) Cancel(c context.Context, id, actor uuid.UUID, p bool) (*models.Report, error)
+```
+
 Сначала вызывает `Get`, тем самым проверяя существование и права. Затем
 репозиторий отменяет только допустимое состояние. Если условное обновление не
 нашло строку, метод возвращает `ErrInvalidState`.
 
 ### `Retry`
+
+```go
+func (s *ReportServiceStruct) Retry(c context.Context, id, actor uuid.UUID, p bool) (*models.Report, error)
+```
 
 Проверяет доступ через `Get`, после чего просит репозиторий вернуть допустимое
 ошибочное задание в очередь. Отсутствие строки для условного перехода
@@ -68,11 +80,19 @@ func (s *ReportServiceStruct) Get(c context.Context, id, actor uuid.UUID, privil
 
 ### `Download`
 
+```go
+func (s *ReportServiceStruct) Download(c context.Context, id, actor uuid.UUID, roles []string, p bool) (models.Download, error)
+```
+
 Проверяет права через `Get`, требует `StatusCompleted` и непустой `FileID`.
 Передает идентификаторы файла и пользователя вместе с ролями в
 `FileStorage.Download`. Возвращает отчет, ссылку и срок ее действия.
 
 ### `ProcessNext`
+
+```go
+func (s *ReportServiceStruct) ProcessNext(c context.Context) (bool, error)
+```
 
 1. Вызывает `repo.Claim`. Отсутствие ожидающего задания возвращает
    `(false, nil)`.
@@ -87,10 +107,18 @@ func (s *ReportServiceStruct) Get(c context.Context, id, actor uuid.UUID, privil
 
 ### `log`
 
+```go
+func (s *ReportServiceStruct) log() *zap.Logger
+```
+
 Возвращает настроенный журнал. Если он отсутствует, возвращает
 `zap.NewNop()`, поэтому вызовы журналирования безопасны.
 
 ### `NewService`
+
+```go
+func NewService(repo repository.ReportRepository, source AnalyticsSource, files FileStorage, generator Generator, logger *zap.Logger) *Service
+```
 
 Принимает репозиторий, источник аналитики, файловое хранилище, генератор и
 журнал. Создает одну `ReportServiceStruct` и встраивает ее одновременно как

@@ -50,10 +50,18 @@ func (s *DepartmentServiceStruct) CreateDepartment(ctx context.Context, in *mode
 
 ### `GetDepartmentByID`
 
+```go
+func (s *DepartmentServiceStruct) GetDepartmentByID(ctx context.Context, in *models.GetDepartmentByIDInput) (*models.GetDepartmentByIDResult, error)
+```
+
 Проверяет ненулевой UUID, загружает подразделение, оборачивает ошибку контекстом
 метода и возвращает `GetDepartmentByIDResult`.
 
 ### `ListDepartments`
+
+```go
+func (s *DepartmentServiceStruct) ListDepartments(ctx context.Context, in *models.ListDepartmentsInput) (*models.ListDepartmentsResult, error)
+```
 
 Проверяет и одновременно нормализует фильтр, передает его репозиторию и
 возвращает страницу и общий счетчик. В журнале фиксируются количество и
@@ -61,11 +69,19 @@ func (s *DepartmentServiceStruct) CreateDepartment(ctx context.Context, in *mode
 
 ### `UpdateDepartment`
 
+```go
+func (s *DepartmentServiceStruct) UpdateDepartment(ctx context.Context, in *models.UpdateDepartmentInput) (*models.UpdateDepartmentResult, error)
+```
+
 Проверяет вход, право и наличие хотя бы одного нового значения. Изменение
 выполняется через общий механизм идемпотентности. Возвращает полную запись после
 обновления.
 
 ### `DeleteDepartment`
+
+```go
+func (s *DepartmentServiceStruct) DeleteDepartment(ctx context.Context, in *models.DeleteDepartmentInput) (*models.DeleteDepartmentResult, error)
+```
 
 Проверяет UUID и право, затем выполняет репозиторную операцию через
 идемпотентную транзакцию. Метод возвращает состояние записи после операции; по
@@ -74,10 +90,18 @@ func (s *DepartmentServiceStruct) CreateDepartment(ctx context.Context, in *mode
 
 ### `hasPrivilegedRole`
 
+```go
+func hasPrivilegedRole(roles []string) bool
+```
+
 Последовательно просматривает роли и возвращает `true` только для точного
 значения `admin` или `dispatcher`.
 
 ### `withIdempotency`
+
+```go
+func (s *DepartmentServiceStruct) withIdempotency(ctx context.Context, operation string, actorKey string, request any, fn func(context.Context) (any, uuid.UUID, error)) (any, error)
+```
 
 Без ключа сразу выполняет переданную функцию. С ключом вычисляет хеш JSON и
 вызывает `RunIdempotentTx` со сроком 24 часа. Для существующей записи сверяет
@@ -87,14 +111,26 @@ func (s *DepartmentServiceStruct) CreateDepartment(ctx context.Context, in *mode
 
 ### `cachedResult`
 
+```go
+func cachedResult[T any](result any) (*T, error)
+```
+
 Возвращает указатель нужного типа напрямую либо преобразует восстановленный
 универсальный JSON-объект через сериализацию и разбор.
 
 ### `hashRequest`
 
+```go
+func hashRequest(request any) (string, error)
+```
+
 Сериализует запрос, вычисляет `SHA-256` и возвращает шестнадцатеричный хеш.
 
 ### `NewService`
+
+```go
+func NewService(repo *repository.Repository, logger *zap.Logger) *Service
+```
 
 Подставляет `zap.NewNop()` вместо отсутствующего журнала и создает оболочку
 `Service` с `DepartmentServiceStruct`.
