@@ -23,6 +23,106 @@
 
 Страница описывает реализованные границы сервиса в текущей ветке `test`. Конфигурационная переменная или подписка потребителя сама по себе не доказывает работоспособность полного сквозного сценария.
 
+## Функции
+
+Сигнатуры обработчиков, промежуточных функций и маршруты приведены в [справочнике API Gateway](https://automaticsystem.youtrack.cloud/articles/ACS-A-43/Kod-i-marshruty-API-Gateway).
+
+### `NewHandler`
+
+Принимает обработчики всех внутренних сервисов, `AuthMiddleware` и `RedisRateLimiter`, сохраняет их в общем `Handler`.
+
+### `Handler.InitRouters`
+
+Создает `gin.Engine`, настраивает CORS из `CORS_ALLOWED_ORIGINS`, обработку `OPTIONS`, общие промежуточные обработчики, проверки `/health`, `/livez`, `/readyz`, публичные и защищенные группы маршрутов. На защищенные группы устанавливает JWT; WebSocket использует отдельную проверку токена.
+
+### `handleGRPCError`
+
+Преобразует `InvalidArgument` в 400, `Unauthenticated` в 401, `PermissionDenied` в 403, `NotFound` в 404, `AlreadyExists`/`Aborted`/`FailedPrecondition` в 409, `Canceled` в 408, `DeadlineExceeded` в 504, `Unavailable` в 503, остальные ошибки в 500.
+
+### `writeAPIError`
+
+Возвращает JSON с полями `code` и `error` и переданным HTTP-кодом.
+
+### `NewAuthMiddleware`
+
+Читает открытый ключ, проверяет его пригодность и сохраняет ожидаемые `issuer` и `audience`.
+
+### `AuthMiddleware.Handle`
+
+Извлекает Bearer-токен, проверяет JWT и помещает `user_id`, роли и остальные подтвержденные признаки в `gin.Context`. При любой ошибке завершает запрос с 401.
+
+### `AuthMiddleware.HandleWebSocket`
+
+Выполняет ту же проверку для соединения WebSocket с учетом поддерживаемого способа передачи токена.
+
+### `extractBearerToken`
+
+Требует заголовок вида `Bearer <token>`, обрезает пробелы и возвращает только токен.
+
+### `RequestID`, `requestid.New`, `requestid.WithContext`, `requestid.FromContext`, `requestid.UnaryClientInterceptor`
+
+Принимают корректный `X-Request-ID` либо создают новый, кладут его в HTTP- и Go-контекст и передают как метаданные gRPC.
+
+### `IdempotencyKey`, `idempotency.WithContext`, `idempotency.FromContext`, `idempotency.UnaryClientInterceptor`
+
+Проверяют и переносят ключ идемпотентности из HTTP-заголовка во внутренний вызов.
+
+### `RequestLogger`
+
+Записывает метод, путь, код, длительность, адрес клиента и идентификатор запроса после завершения обработки.
+
+### `NewRedisRateLimiter`
+
+Создает распределенный ограничитель на Redis, нормализует префикс и сохраняет настройку обхода для нагрузочных проверок.
+
+### `RedisRateLimiter.Middleware`
+
+Нормализует правило, вычисляет ключ клиента, вызывает `allow`, выставляет заголовки лимита и при превышении возвращает 429. Ошибка Redis обрабатывается согласно реализованной политике шлюза.
+
+### `RedisRateLimiter.allow`
+
+Атомарно выполняет Lua-сценарий Redis, возвращая разрешение, оставшийся запас и время до восстановления.
+
+### `RateLimitConfig.normalize`, `redisInt`
+
+Подставляют безопасные значения правила и преобразуют числовой ответ Redis в `int64`.
+
+### `retry.UnaryClientInterceptor`
+
+Повторяет только безопасные читающие операции и изменяющие операции с ключом идемпотентности. Учитывает контекст, задержки и только временные коды gRPC.
+
+### `retry.shouldRetry`, `retry.isReadOnlyMethod`, `retry.isIdempotentMutation`, `retry.isRetryable`
+
+Определяют допустимость повтора по методу, наличию ключа и коду ошибки.
+
+### Обработчики авторизации
+
+`NewAuthHandler` сохраняет клиент. `Register`, `Login`, `Refresh`, `VerifyEmail`, `RequestPasswordReset` и `ResetPassword` разбирают публичные запросы. `Logout`, `LogoutAll`, `GetUserAuthInfo`, `ChangePassword`, `SendVerificationEmail` используют подтвержденного пользователя. `GetJWKS` отдает набор открытых ключей. Каждый метод создает gRPC-запрос и передает ошибку в `handleGRPCError`.
+
+### Обработчики заявок и отчетов
+
+`NewTicketHandler` сохраняет клиентов заявок и бригад. `CreateTicket`, `GetTicket`, `ListTicket`, `UpdateTicket`, `ChangeTicketStatus`, `AssignBrigade`, `CancelTicket`, `CompleteTicket`, `GetTicketStatusHistory` обслуживают жизненный цикл заявки. `CreateWorkReport` и `ListWorkReports` при роли работника сначала определяют его активную бригаду. Методы категорий вызывают одноименные операции Ticket Service. `bindJSON`, `buildListTicketsRequest`, `buildUpdateTicketRequest` и преобразователи формируют строгий запрос.
+
+### Обработчики бригад
+
+`NewBrigadeHandler` сохраняет клиент. Методы от `CreateBrigade` до `CheckBrigadeCanHandleTicket` один к одному соответствуют операциям README `Brigade_Service`. `brigadeRequestContext` и `gatewayActorContext` добавляют подтвержденного исполнителя, `brigadeResponse` переводит ответ, а функции `ToProto*`/`FromProto*` преобразуют перечисления, сущности, списки, расписание и историю без бизнес-решений.
+
+### Обработчики профилей
+
+`NewProfileHandler` сохраняет клиент. Методы личных и рабочих профилей, сертификатов и навыков соответствуют README `Profile_Service`. `profileRequestContext` добавляет исполнителя, `profileResponse` возвращает JSON, а преобразователи `ToProto*`/`FromProto*` сохраняют необязательные поля, времена, перечисления и вложенные списки.
+
+### Обработчики маршрутизации и назначения
+
+`RoutingHandler.BuildRoute`, `BuildMatrix`, `RankCandidates`, `CreateRoute`, `GetRoute`, `RecalculateRoute`, `SetRouteStatus`, `ListRoutes` преобразуют координаты и параметры и вызывают Routing Service. `DispatchHandler.Preview`, `Reserve`, `Confirm`, `Auto`, `Get`, `List`, `Cancel` обслуживают подбор и подтверждение бригады. Контекстные функции передают исполнителя и идентификатор запроса.
+
+### Обработчики местоположения и объектов
+
+`LocationHandler` записывает позицию, читает текущее положение и историю, ищет бригады рядом и управляет геозонами. `AssetHandler` создает, ищет, разрешает по координате, изменяет объекты, регистрирует происшествия, ремонты, осмотры, планы и прогнозы. Вспомогательные функции преобразуют координаты, время и перечисления.
+
+### Обработчики файлов, SLA, уведомлений, аудита и аналитики
+
+`FileHandler` управляет загрузкой, подтверждением, связями, ссылками и удалением. `SLAHandler` управляет правилами и состоянием сроков заявок. `NotificationHandler` обслуживает уведомления, настройки, устройства, шаблоны, доставки и WebSocket. `AuditHandler` читает журнал. `AnalyticsHandler` вызывает все аналитические срезы и преобразует общий фильтр. `ReportHandler` создает, читает, отменяет, повторяет и скачивает формируемые отчеты.
+
 ## Источники
 
 - [README сервиса](https://github.com/FIZZI-77/automatic_system/blob/test/API_Gateway/README.md)
