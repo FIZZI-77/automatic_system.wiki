@@ -61,3 +61,34 @@ Artifacts падений: trace, screenshot, video.
 - [Load testing README](https://github.com/FIZZI-77/automatic_system/blob/test/load-tests/README.md)
 - [Frontend README](https://github.com/FIZZI-77/automatic_system/blob/test/Frontend/README.md)
 - [CI workflow](https://github.com/FIZZI-77/automatic_system/blob/test/.github/workflows/ci.yml)
+## Кластерные проверки API Gateway
+
+Из корня репозитория:
+
+```powershell
+& .\scripts\run-api-gateway-e2e.ps1 -SkipSeed
+# Существующий доступный адрес вместо временного port-forward:
+& .\scripts\run-api-gateway-e2e.ps1 -GatewayUrl http://127.0.0.1:8081 -SkipSeed
+# Отдельные SMTP-сценарии:
+& .\scripts\run-api-gateway-e2e.ps1 -SkipSeed -IncludeSMTP
+```
+
+Требуются зависимости Frontend, `kubectl` с доступом к namespace
+`automatic-system` и работающие сервисы/хранилища. По умолчанию runner открывает
+временный port-forward `18081:8081`, включает API-only и storage assertions,
+а затем завершает созданный процесс. Без demo-пароля используются временные
+учетные записи; с паролем дополнительно включаются сценарии на demo-данных.
+`-TestFile` выбирает конкретные spec-файлы. SMTP требует доступного провайдера.
+
+Сценарии проверяют JWT/session lifecycle, CRUD и изменения состояния предметных
+сервисов, PostgreSQL/Citus, Redis, ClickHouse, реальные объекты MinIO и WebSocket
+уведомлений. Проверка наличия маршрута отдельно не доказывает его бизнес-поведение.
+
+По коду на 27 октября 2026 OpenAPI содержит **202 операции: 191 с JWT и 11
+публичных**. `gateway-coverage.spec.ts` пока фиксирует 199; позитивный inventory
+не дополнен операциями `list`, `set-active`, `rotate-secret` интеграций.
+Поэтому полный gate требует доработки и не должен описываться как пройденный.
+Для трех новых HTTP-обработчиков есть модульные тесты с подставным gRPC-клиентом;
+они не заменяют проверку реальной БД. JWT-sweep строится динамически по OpenAPI.
+
+Состав и команды: [API Gateway E2E coverage](https://github.com/FIZZI-77/automatic_system/blob/test/API_Gateway/e2e/COVERAGE.md).
