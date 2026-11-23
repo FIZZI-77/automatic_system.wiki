@@ -73,7 +73,8 @@ func (s *Service) Reserve(ctx context.Context, in *models.ReserveInput) (*models
 
 Проверяет заявку, бригаду и автора. Срок по умолчанию берет из сервиса и требует
 диапазон от 15 секунд до 15 минут. Загружает новую заявку, строит снимок
-операции в ручном режиме, сохраняет ее и вызывает `reserveExisting`.
+операции в ручном режиме и сохраняет комментарий назначения, если он передан.
+После сохранения берёт блокировку операции и вызывает `reserveExisting`.
 
 ### `AutoDispatch`
 
@@ -103,8 +104,9 @@ func (s *Service) resumeAutomaticLocked(ctx context.Context, op *models.Operatio
 func (s *Service) resumeAutomatic(ctx context.Context, op *models.Operation, in *models.AutoInput) (*models.Operation, error)
 ```
 
-Терминальное состояние возвращает без действий. `RESERVED` продолжает через
-`Confirm`, `CONFIRMING` — через `finishConfirm`, `PENDING` запускает
+Терминальное состояние возвращает без действий. `RESERVED` продолжает
+подтверждение под уже взятой блокировкой, `CONFIRMING` — через
+`finishConfirm`, `PENDING` запускает
 поиск. Метод записывает количество всех и достижимых кандидатов. Ошибки
 ранжирования и записи события переводят операцию в `FAILED`. Пустой список
 дает `NO_REACHABLE_BRIGADE`. Достижимые кандидаты перебираются по порядку:
@@ -145,9 +147,10 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (*models.Operation, err
 func (s *Service) List(ctx context.Context, in *models.ListInput) ([]*models.Operation, int64, error)
 ```
 
-`Get` читает операцию по UUID. `List` допускает пустой вход, задает предел
-50, отклоняет предел больше 200 и отрицательное смещение, затем возвращает
-страницу и общий счетчик.
+`Get` читает операцию по UUID и проверяет доступ. Для диспетчера `List`
+ограничивает результаты его департаментом, а администратор может читать
+операции всех департаментов. Размер страницы по умолчанию 50, максимум 200.
+Отрицательное смещение отклоняется.
 
 ### `Cancel`
 
