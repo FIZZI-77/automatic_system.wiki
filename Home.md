@@ -2,39 +2,15 @@
 
 > Техническая Wiki микросервисной системы управления городскими обращениями.
 
-**Актуализация:** 27 октября 2026 года по коду ветки `test` до `cb20472` включительно:
-управление интеграциями, междепартаментные инциденты, кластерные E2E и исправления Citus/ingress.
-Это проверка исходников, а не подтверждение состояния запущенного кластера.
+**Актуализация 23 ноября 2026 года.** По ветке `test` на коммите `a74467c`
+сверены приём обращений, диспетчеризация, история объектов, событийные связи
+и покрытие API. Результаты локальных и кластерных проверок описаны на
+[странице тестирования](Testing-and-Load).
 
 Automatic City Services ведёт заявку от сообщения жителя до назначения бригады, выполнения работ, контроля SLA, уведомлений, аудита и аналитики. Система разделена на предметные сервисы; синхронные операции выполняются через gRPC, независимая последующая обработка — через Kafka.
 
-```mermaid
-flowchart LR
-    U[Пользователь] --> F[Frontend]
-    F --> G[API Gateway]
-    G --> A[Auth / Profile]
-    G --> T[Ticket]
-    G --> D[Dispatch]
-    G --> B[Brigade]
-    G --> L[Location]
-    G --> R[Routing]
-    G --> X[Asset / File / SLA / Notification / Audit / Analytics / Report]
-
-    D --> T
-    D --> B
-    D --> L
-    D --> R
-
-    T -. Kafka .-> S[SLA]
-    T -. Kafka .-> N[Notification]
-    T -. Kafka .-> AU[Audit]
-    T -. Kafka .-> AN[Analytics]
-
-    L --> REDIS[(Redis)]
-    L --> PGIS[(PostGIS)]
-    AN --> CH[(ClickHouse)]
-    X --> PG[(PostgreSQL)]
-```
+[Интерактивные схемы архитектуры и Kafka](https://github.com/FIZZI-77/automatic_system/blob/test/docs/architecture/README.md)
+показывают связи выбранного сервиса или топика со ссылками на код.
 
 ## С чего начать
 
@@ -84,7 +60,13 @@ sequenceDiagram
     Dispatch->>Routing: Ранжировать кандидатов
     Dispatch->>Brigade: Резервировать
     Dispatch->>Routing: Создать маршрут
-    Dispatch->>Ticket: Назначить бригаду
+    alt Маршрут получен
+        Dispatch->>Ticket: Назначить бригаду
+    else Routing недоступен, режим автоматический
+        Dispatch->>Ticket: Назначить бригаду без маршрута
+    else Подтверждение завершилось ошибкой
+        Dispatch->>Brigade: Освободить резерв
+    end
 ```
 
 ## Источники истины этой Wiki
